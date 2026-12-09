@@ -36,8 +36,21 @@ The database file (`marquee.db`, in the directory you start the app from) is cre
 and the schema applied on first run. **The application starts with an empty catalogue**:
 `DatabaseInitializer.initialize()` creates tables and logging infrastructure but does not
 insert sample rows. The server does not call `seed()` automatically. To load the bundled
-sample fixtures explicitly from setup code, call `new DatabaseInitializer(databaseManager).seed()`
-after `initialize()`. Deleting `marquee.db` and restarting returns the app to an empty catalogue.
+sample fixtures for local review or testing, first stop the server, then run these commands
+from the project root (the first inserts the fixtures; the second verifies them):
+
+```bash
+sqlite3 marquee.db < src/main/resources/seed.sql
+curl 'http://localhost:8080/films?page=1'
+```
+
+If `MARQUEE_DB_PATH` is configured, use that database file instead of `marquee.db`. In
+PowerShell, the equivalent seed command is `sqlite3 marquee.db ".read src/main/resources/seed.sql"`.
+The seed script is idempotent and preserves existing rows, inserting only missing fixtures.
+For setup code, call `new DatabaseInitializer(databaseManager).seed()` after `initialize()`.
+Deleting `marquee.db` and restarting returns the app to an empty catalogue (and permanently
+deletes any data stored in that local database file).
+
 
 > Java 21+ may print `WARNING: A restricted method in java.lang.System has been called`
 > from the SQLite driver. It is harmless. Add `--enable-native-access=ALL-UNNAMED`
@@ -304,10 +317,10 @@ docs/          API reference, design decisions, ER diagram
 
 ## Team
 
-| Name | Role |
-|------|------|
-| Fidel Shikokoti | Project lead |
-| Francis Kimani | Member |
+| Name           | Role |
+|----------------|------|
+| Francis Kimani  | Project lead |
+| Fidel Shikokoti | Member |
 | Jackson Macharia | Member |
 
 ## Contributing
