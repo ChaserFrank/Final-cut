@@ -7,6 +7,7 @@ import com.marquee.db.transactions.TransactionManager;
 import com.marquee.handler.FilmHandler;
 import com.marquee.handler.GenreHandler;
 import com.marquee.handler.ScreeningHandler;
+import com.marquee.http.RequestLoggingHandler;
 import com.marquee.http.Router;
 import com.marquee.logging.AppLog;
 import com.marquee.logging.AppLogger;
@@ -116,7 +117,7 @@ public final class Main {
         new ScreeningHandler(screeningService).registerRoutes(router);
 
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
-        server.createContext("/", router);
+        server.createContext("/", new RequestLoggingHandler(log, router));
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         Runtime.getRuntime().addShutdownHook(new Thread(() -> server.stop(0), "marquee-shutdown"));
         server.start();
