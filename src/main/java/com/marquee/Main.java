@@ -8,6 +8,7 @@ import com.marquee.handler.FilmHandler;
 import com.marquee.handler.GenreHandler;
 import com.marquee.handler.ScreeningHandler;
 import com.marquee.http.Router;
+import com.marquee.logging.AppLog;
 import com.marquee.logging.AppLogger;
 import com.marquee.logging.AppLoggerImpl;
 import com.marquee.repository.FilmRepository;
@@ -53,7 +54,7 @@ public final class Main {
                 System.out);
     }
 
-    /** The environment variable wins; otherwise the system property; otherwise {@code null}. */
+    // The environment variable wins; otherwise the system property; otherwise {@code null}.
     static String setting(String environmentVariable, String systemProperty) {
         String fromEnvironment = System.getenv(environmentVariable);
         return fromEnvironment != null ? fromEnvironment : System.getProperty(systemProperty);
@@ -75,17 +76,14 @@ public final class Main {
             throws IOException, SQLException {
 
         // Phase-0 logger: file + console only, available before any other object exists.
-        // This is the ONLY logger that can capture a failure from
-        // DatabaseInitializer.initialize(), because the log_events table does
-        // not exist until initialize() returns successfully.
-        AppLogger bootstrapLog = new AppLoggerImpl(logFile, null, new Gson(), Clock.systemUTC(), System.err);
+
+             AppLogger bootstrapLog = new AppLoggerImpl(logFile, null, new Gson(), Clock.systemUTC(), System.err);
+             AppLog.install(bootstrapLog);
 
         // 1. Logging is live before any other code runs.
         bootstrapLog.info(null, "app.starting", Map.of());
 
         // 2. Database initialisation.
-        //    Failures are captured by the FILE sink only: the DB cannot log
-        //    its own failure. That is the entire point of the bootstrap logger.
         DatabaseManager databaseManager = new DatabaseManager(databasePath);
         try {
             new DatabaseInitializer(databaseManager).initialize();
@@ -96,10 +94,10 @@ public final class Main {
         }
 
         // 3. DB is up, so swap to the dual-sink logger (file + DB).
-        //    From here on, every event is also queryable via SQL.
         TransactionManager transactionManager = new TransactionManager(databaseManager);
         LogRepository logRepository = new SqliteLogRepository(databaseManager, transactionManager);
         AppLogger log = new AppLoggerImpl(logFile, logRepository, new Gson(), Clock.systemUTC(), System.err);
+        AppLog.upgrade(log);
 
         // 4. Repositories.
         FilmRepository filmRepository = new SqliteFilmRepository(databaseManager, transactionManager);
