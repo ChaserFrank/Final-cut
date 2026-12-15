@@ -33,9 +33,10 @@ On startup the server prints its log lines to the terminal (stderr), ending with
 has failed. See [Logging](#logging).
 
 The database file (`marquee.db`, in the directory you start the app from) is created
-and the schema applied on first run. **The application starts with an empty catalogue**:
-`DatabaseInitializer.initialize()` creates tables and logging infrastructure but does not
-insert sample rows. The server does not call `seed()` automatically. To load the bundled
+and ordered schema migrations are applied on first run. Applied migration filenames are
+recorded in `schema_migrations`, so later starts apply only migrations the database has not
+seen yet. **The application starts with an empty catalogue**: migrations create tables and
+logging infrastructure but do not insert sample rows. The server does not call `seed()` automatically. To load the bundled
 sample fixtures for local review or testing, first stop the server, then run these commands
 from the project root (the first inserts the fixtures; the second verifies them):
 
@@ -50,6 +51,12 @@ The seed script is idempotent and preserves existing rows, inserting only missin
 For setup code, call `new DatabaseInitializer(databaseManager).seed()` after `initialize()`.
 Deleting `marquee.db` and restarting returns the app to an empty catalogue (and permanently
 deletes any data stored in that local database file).
+
+Migration SQL lives under `src/main/resources/migrations/`; add new changes as a new
+numbered file and append its filename to `migration-list.txt`. Do not edit a migration that
+has already been applied to a shared database. Migration 005 adds a screening-room column;
+existing screenings receive `Main Hall` as the default. Room selection is not yet exposed in
+the HTTP API.
 
 
 > Java 21+ may print `WARNING: A restricted method in java.lang.System has been called`
@@ -255,8 +262,9 @@ sqlite3 marquee.db "SELECT occurred_at, level, event, context_json
 | `film.genre.assign.rejected`, `film.genre.remove.rejected` | WARN | Genre already assigned / not assigned |
 | `logging.failure` | ERROR | A log sink failed or an event had no name |
 
-Successful reads are not logged. Fields named `password`, `password_hash` and similar
-are redacted, and line breaks in values are escaped so a request cannot forge log lines.
+Successful reads do not create service/domain events. The HTTP logging wrapper still records
+each request separately. Fields named `password`, `password_hash` and similar are redacted,
+and line breaks in values are escaped so a request cannot forge log lines.
 
 </details>
 
@@ -270,17 +278,22 @@ mvn -B test -Dtest=AppLoggerImplTest                 # the logger
 
 Tests use temporary SQLite databases and an ephemeral port, so they need no running
 server and never touch your `marquee.db`. Coverage report: `target/site/jacoco/index.html`.
-Line and branch coverage are both 100%; if you add code, add tests with it, and check the
-report for anything the new code leaves uncovered.
+When code changes, add tests with it and review the report for uncovered paths.
 
 | Layer | What is tested |
 |---|---|
 | Models, services | Unit tests with in-memory fake repositories, including the log events each operation emits |
-| Repositories, database | Real SQLite in a temp directory: SQL, constraints, cascades, schema bootstrap |
+| Repositories, database | Real SQLite in a temp directory: parameter binding, constraints, atomic cascades, and migrations including an upgrade with existing data |
 | Logging | Line format, redaction, escaping, all three sinks and their failure paths, concurrency |
 | HTTP | `ApiIntegrationTest` and `LoggingIntegrationTest` start the real server and call it over HTTP |
 
 See also the [API test collection](api-tests/README.md).
+
+GitHub Actions runs `mvn -B clean verify` on branch pushes and pull requests to `main`.
+It keeps test reports and, after successful verification, the runnable JAR as workflow
+artifacts. Require the `Java 21 build and tests` status check in repository branch protection
+to block merges when verification fails. There is no deployment target in this project, so
+the workflow builds and tests but does not deploy.
 
 ## Architecture
 
@@ -298,13 +311,13 @@ src/main/java/com/marquee/
   repository/  SQL
   model/       shared data types
   http/        router, JSON parsing, error envelope
-  db/          connection + schema bootstrap
+  db/          connection, transaction, and migration bootstrap
   logging/     structured event logger (console + file + database)
 src/main/resources/
-  schema.sql   tables and indexes
+  migrations/  ordered baseline and schema evolution scripts
   seed.sql     optional sample data, inserted only when seed() is called explicitly
 api-tests/     API test collection
-docs/          API reference, design decisions, ER diagram
+docs/          API reference, ADRs, design decisions, ER diagram
 ```
 
 ## Documentation
@@ -312,6 +325,7 @@ docs/          API reference, design decisions, ER diagram
 - [API reference](docs/api.md)
 - [OpenAPI 3.0 specification](docs/openapi.yaml) (import into Swagger UI or Apidog/API Dog)
 - [Design decisions](docs/design-decisions.md)
+- [Architecture decision records](docs/adr/)
 - [ER diagram](docs/er-diagram.md)
 - [Test collection](api-tests/README.md)
 
