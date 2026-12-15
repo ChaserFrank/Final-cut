@@ -188,7 +188,7 @@ public final class SqliteGenreRepository implements GenreRepository {
     public boolean deleteGenreById(long genreId) {
         String sql = "DELETE FROM genres WHERE genre_id = ?";
 
-        return withConnection(connection -> {
+        return transactionManager.executeInTransaction(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 statement.setLong(1, genreId);
                 return statement.executeUpdate() > 0;

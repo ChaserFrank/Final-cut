@@ -577,6 +577,45 @@ class SqliteFilmRepositoryTest {
     }
 
     @Test
+    void shouldRollbackFilmDeleteWhenCascadedAssociationDeleteFails() throws Exception {
+        Genre action = createGenre("Protected Action");
+        Film film = filmRepository.createFilm(new Film(
+                null, "Film protected by trigger", 2026, null, null, List.of(action)));
+        try (Connection connection = databaseManager.getConnection()) {
+            try (PreparedStatement screening = connection.prepareStatement(
+                    "INSERT INTO screenings (film_id, venue, screening_time) VALUES (?, ?, ?)")) {
+                screening.setLong(1, film.filmId());
+                screening.setString(2, "Protected Cinema");
+                screening.setString(3, "2026-12-15T19:30:00Z");
+                screening.executeUpdate();
+            }
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("""
+                        CREATE TRIGGER reject_film_genre_delete
+                        BEFORE DELETE ON film_genres
+                        BEGIN
+                            SELECT RAISE(ABORT, 'simulated child delete failure');
+                        END
+                        """);
+            }
+        }
+
+        assertThrows(RepositoryException.class, () -> filmRepository.deleteFilmById(film.filmId()));
+
+        assertTrue(filmRepository.findFilmById(film.filmId()).isPresent());
+        assertEquals(1, countGenreAssociations(film.filmId()));
+        try (Connection connection = databaseManager.getConnection();
+             PreparedStatement query = connection.prepareStatement(
+                     "SELECT COUNT(*) FROM screenings WHERE film_id = ?")) {
+            query.setLong(1, film.filmId());
+            try (ResultSet resultSet = query.executeQuery()) {
+                assertTrue(resultSet.next());
+                assertEquals(1, resultSet.getInt(1));
+            }
+        }
+    }
+
+    @Test
     void shouldReturnFalseWhenDeletingNonexistentFilm() {
         assertFalse(filmRepository.deleteFilmById(-1L));
     }
