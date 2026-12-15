@@ -125,7 +125,7 @@ class LoggingIntegrationTest {
     void invalidFilmIsLoggedAsRejectedWarning() throws Exception {
         assertEquals(400, send("POST", "/films", "{\"title\":\"\",\"year\":0}").statusCode());
 
-        List<LogRow> rows = logRows();
+        List<LogRow> rows = domainLogRows();
         assertEquals(1, rows.size());
         assertEquals("film.create.rejected", rows.get(0).event());
         assertEquals("WARN", rows.get(0).level());
@@ -137,7 +137,7 @@ class LoggingIntegrationTest {
     void missingFilmIsLoggedAsNotFoundWarning() throws Exception {
         assertEquals(404, send("GET", "/films/999999", null).statusCode());
 
-        List<LogRow> rows = logRows();
+        List<LogRow> rows = domainLogRows();
         assertEquals(1, rows.size());
         assertEquals("film.not_found", rows.get(0).event());
         assertEquals(999999L,
@@ -165,7 +165,7 @@ class LoggingIntegrationTest {
 
         assertEquals(
                 List.of("screening.created", "screening.deleted", "screening.create.rejected"),
-                logRows().stream().map(LogRow::event).toList());
+                domainLogRows().stream().map(LogRow::event).toList());
     }
 
     @Test
@@ -175,7 +175,7 @@ class LoggingIntegrationTest {
         send("POST", "/films", "{\"title\":\"\",\"year\":0}");
 
         List<LogRow> rows = logRows();
-        assertEquals(3, rows.size());
+        assertEquals(5, rows.size(), "service and HTTP error events are both persisted");
         for (LogRow row : rows) {
             LocalDateTime.parse(row.occurredAt());
             assertTrue(JsonParser.parseString(row.contextJson()).isJsonObject());
@@ -197,6 +197,10 @@ class LoggingIntegrationTest {
             }
         }
         return rows;
+    }
+
+    private List<LogRow> domainLogRows() throws Exception {
+        return logRows().stream().filter(row -> !row.event().startsWith("http.")).toList();
     }
 
     private HttpResponse<String> send(String method, String path, String body) throws Exception {
