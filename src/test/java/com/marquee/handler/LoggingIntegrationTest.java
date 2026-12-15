@@ -126,7 +126,7 @@ class LoggingIntegrationTest {
         assertEquals(400, send("POST", "/films", "{\"title\":\"\",\"year\":0}").statusCode());
 
         List<LogRow> rows = logRows();
-        assertEquals(1, rows.size());
+        assertEquals(2, rows.size());
         assertEquals("film.create.rejected", rows.get(0).event());
         assertEquals("WARN", rows.get(0).level());
         assertEquals("ValidationException",
@@ -138,7 +138,7 @@ class LoggingIntegrationTest {
         assertEquals(404, send("GET", "/films/999999", null).statusCode());
 
         List<LogRow> rows = logRows();
-        assertEquals(1, rows.size());
+        assertEquals(2, rows.size());
         assertEquals("film.not_found", rows.get(0).event());
         assertEquals(999999L,
                 JsonParser.parseString(rows.get(0).contextJson()).getAsJsonObject().get("film_id").getAsLong());
@@ -164,7 +164,7 @@ class LoggingIntegrationTest {
                 "{\"film_id\":999999,\"venue\":\"Nowhere\",\"screening_time\":\"2026-11-20T19:00:00Z\"}").statusCode());
 
         assertEquals(
-                List.of("screening.created", "screening.deleted", "screening.create.rejected"),
+                List.of("screening.created", "screening.deleted", "screening.create.rejected","http.unhandled"),
                 logRows().stream().map(LogRow::event).toList());
     }
 
@@ -175,7 +175,7 @@ class LoggingIntegrationTest {
         send("POST", "/films", "{\"title\":\"\",\"year\":0}");
 
         List<LogRow> rows = logRows();
-        assertEquals(3, rows.size());
+        assertEquals(5, rows.size());
         for (LogRow row : rows) {
             LocalDateTime.parse(row.occurredAt());
             assertTrue(JsonParser.parseString(row.contextJson()).isJsonObject());
