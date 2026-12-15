@@ -43,11 +43,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * Wires the real stack the same way {@code Main} does (HTTP -> services -> real
- * {@link AppLoggerImpl} -> SQLite + log file) and checks that requests leave the
- * expected audit trail.
- */
 class LoggingIntegrationTest {
 
     @TempDir
