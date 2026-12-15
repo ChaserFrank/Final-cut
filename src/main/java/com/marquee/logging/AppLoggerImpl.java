@@ -104,7 +104,6 @@ public final class AppLoggerImpl implements AppLogger {
                 + " | " + event + " | " + formatContext(safeContext)
                 + System.lineSeparator();
 
-        writeToConsole(line);
         writeToFile(line);
         writeToDatabase(occurredAt, level, event, contextJson, userId);
     }
