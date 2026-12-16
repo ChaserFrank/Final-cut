@@ -122,7 +122,8 @@ class MainTest {
 
     @Test
     void startsUnseededServer() throws Exception {
-        HttpServer server = start(temp.resolve("app.db"), temp.resolve("app.log"));
+        Path database = temp.resolve("app.db");
+        HttpServer server = start(database, temp.resolve("app.log"));
         int port = server.getAddress().getPort();
 
         HttpResponse<String> films = get(port, "/films?per_page=1");
@@ -131,6 +132,7 @@ class MainTest {
         var filmPage = JsonParser.parseString(films.body()).getAsJsonObject();
         assertEquals(0, filmPage.get("total").getAsInt());
         assertTrue(filmPage.getAsJsonArray("films").isEmpty());
+        awaitLoggedEvent(database, "http.request");
     }
 
     @Test
@@ -235,5 +237,16 @@ class MainTest {
             }
         }
         return events;
+    }
+
+    private static void awaitLoggedEvent(Path db, String event) throws Exception {
+        long deadline = System.nanoTime() + 2_000_000_000L;
+        while (System.nanoTime() < deadline) {
+            if (loggedEvents(db).contains(event)) {
+                return;
+            }
+            Thread.sleep(10);
+        }
+        assertTrue(loggedEvents(db).contains(event), "Timed out waiting for log event: " + event);
     }
 }

@@ -394,6 +394,10 @@ class DatabaseInitializerTest {
                         return false;
                     }
 
+                    if (method.getName().equals("next")) {
+                        return false;
+                    }
+
                     return null;
                 }
         );
@@ -410,7 +414,8 @@ class DatabaseInitializerTest {
                     if (method.getName().equals("execute")) {
                         String sql = (String) args[0];
 
-                        if (!sql.startsWith("PRAGMA")) {
+                        if (!sql.startsWith("PRAGMA")
+                                && !sql.startsWith("CREATE TABLE IF NOT EXISTS schema_migrations")) {
                             throw executionException;
                         }
 
@@ -428,6 +433,19 @@ class DatabaseInitializerTest {
 
                     if (method.getName().equals("createStatement")) {
                         return statement;
+                    }
+
+                    if (method.getName().equals("prepareStatement")) {
+                        return Proxy.newProxyInstance(
+                                PreparedStatement.class.getClassLoader(),
+                                new Class<?>[]{PreparedStatement.class},
+                                (preparedProxy, preparedMethod, preparedArgs) -> {
+                                    if (preparedMethod.getName().equals("executeQuery")) {
+                                        return resultSet;
+                                    }
+                                    return null;
+                                }
+                        );
                     }
 
                     if (method.getName().equals("rollback")) {
