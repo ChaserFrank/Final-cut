@@ -1,6 +1,7 @@
 target/
 *.db
 *.txt
+!src/main/resources/migrations/migration-list.txt
 *.http
 *.log
 *.db-journal

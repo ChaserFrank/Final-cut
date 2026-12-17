@@ -21,25 +21,7 @@ public final class DatabaseInitializer {
 
     // Initializes the database schema and prepares it for application use.
     public void initialize() throws SQLException, IOException {
-        String schemaScript = loadSqlScript("schema.sql");
-
-        try (Connection connection = databaseManager.getConnection()) {
-            connection.setAutoCommit(false);
-
-            try {
-                executeSqlScript(connection, schemaScript);
-                connection.commit();
-            } catch (SQLException | RuntimeException | Error exception) {
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackException) {
-                    exception.addSuppressed(rollbackException);
-                }
-
-                throw exception;
-            }
-        }
-
+        new MigrationRunner(databaseManager).applyPendingMigrations();
         ensureLogInfrastructure();
     }
 
@@ -67,7 +49,7 @@ public final class DatabaseInitializer {
         }
     }
 
-    // Reads the specified SQL resource (e.g., schema.sql or seed.sql) and returns its contents as a string.
+    // Reads a SQL resource such as seed.sql and returns its contents as a string.
     String loadSqlScript(String resourceName) throws IOException {
         try (InputStream inputStream = getClass()
                 .getClassLoader()
@@ -84,7 +66,7 @@ public final class DatabaseInitializer {
         }
     }
 
-    // Executes each SQL statement in the supplied script (schema.sql or seed.sql)
+    // Executes each SQL statement in the supplied seed script.
     private void executeSqlScript(Connection connection, String script) throws SQLException {
         try (Statement statement = connection.createStatement()) {
             for (String sql : script.split(";")) {

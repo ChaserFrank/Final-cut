@@ -21,6 +21,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -236,6 +237,46 @@ class SqliteGenreRepositoryTest {
         assertTrue(
                 genreRepository.findGenreById(createdGenre.genreId()).isEmpty()
         );
+    }
+
+    @Test
+    void shouldRollbackGenreDeleteWhenCascadedAssociationDeleteFails() throws Exception {
+        Genre genre = genreRepository.createGenre(new Genre(null, "Protected Genre"));
+        long filmId;
+        try (Connection connection = databaseManager.getConnection();
+             Statement statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO films (title, year) VALUES ('Protected film', 2026)");
+            try (ResultSet resultSet = statement.executeQuery("SELECT last_insert_rowid()")) {
+                assertTrue(resultSet.next());
+                filmId = resultSet.getLong(1);
+            }
+            try (PreparedStatement association = connection.prepareStatement(
+                    "INSERT INTO film_genres (film_id, genre_id) VALUES (?, ?)")) {
+                association.setLong(1, filmId);
+                association.setLong(2, genre.genreId());
+                association.executeUpdate();
+            }
+            statement.execute("""
+                    CREATE TRIGGER reject_genre_link_delete
+                    BEFORE DELETE ON film_genres
+                    BEGIN
+                        SELECT RAISE(ABORT, 'simulated child delete failure');
+                    END
+                    """);
+        }
+
+        assertThrows(RepositoryException.class, () -> genreRepository.deleteGenreById(genre.genreId()));
+        assertTrue(genreRepository.findGenreById(genre.genreId()).isPresent());
+        try (Connection connection = databaseManager.getConnection();
+             PreparedStatement query = connection.prepareStatement(
+                     "SELECT COUNT(*) FROM film_genres WHERE film_id = ? AND genre_id = ?")) {
+            query.setLong(1, filmId);
+            query.setLong(2, genre.genreId());
+            try (ResultSet resultSet = query.executeQuery()) {
+                assertTrue(resultSet.next());
+                assertEquals(1, resultSet.getInt(1));
+            }
+        }
     }
 
     @Test

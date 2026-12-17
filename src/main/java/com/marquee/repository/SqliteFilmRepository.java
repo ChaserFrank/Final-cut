@@ -257,7 +257,7 @@ public final class SqliteFilmRepository implements FilmRepository {
     // Foreign-key cascades remove associated genre relationships and screenings.
     @Override
     public boolean deleteFilmById(long filmId) {
-        return withConnection(connection -> {
+        return transactionManager.executeInTransaction(connection -> {
             String sql = "DELETE FROM films WHERE film_id = ?";
 
             try (PreparedStatement statement = connection.prepareStatement(sql)) {

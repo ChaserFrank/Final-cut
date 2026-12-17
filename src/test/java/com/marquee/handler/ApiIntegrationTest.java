@@ -144,6 +144,26 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void sqlSyntaxInSearchFilterIsTreatedAsData() throws Exception {
+        databaseInitializer.seed();
+
+        HttpResponse<String> injected = send(
+                "GET",
+                "/films?title=%27%20OR%201%3D1%20--",
+                null
+        );
+        assertEquals(200, injected.statusCode());
+        JsonObject filteredPage = JsonParser.parseString(injected.body()).getAsJsonObject();
+        assertEquals(0, filteredPage.get("total").getAsInt());
+        assertTrue(filteredPage.getAsJsonArray("films").isEmpty());
+
+        HttpResponse<String> catalogue = send("GET", "/films?page=1&per_page=1", null);
+        assertEquals(200, catalogue.statusCode());
+        assertEquals(15, JsonParser.parseString(catalogue.body()).getAsJsonObject()
+                .get("total").getAsInt());
+    }
+
+    @Test
     void filmGenreAssociationSupportsAssignDuplicateAndIdempotentRemoval() throws Exception {
         HttpResponse<String> genre = send("POST", "/genres", "{\"name\":\"Association test genre\"}");
         assertEquals(201, genre.statusCode());
