@@ -116,8 +116,10 @@ class LoggingIntegrationTest {
 
         List<String> fileLines = Files.readAllLines(logFile);
         assertEquals(1, fileLines.size());
-        assertTrue(fileLines.get(0).contains("| INFO  | film.created |"));
-        assertTrue(fileLines.get(0).contains("film_id=" + filmId));
+        JsonObject fileRecord = JsonParser.parseString(fileLines.get(0)).getAsJsonObject();
+        assertEquals("INFO", fileRecord.get("level").getAsString());
+        assertEquals("film.created", fileRecord.get("event").getAsString());
+        assertEquals(filmId, fileRecord.get("film_id").getAsLong());
     }
 
     @Test

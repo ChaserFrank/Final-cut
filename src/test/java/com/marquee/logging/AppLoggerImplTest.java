@@ -213,7 +213,7 @@ class AppLoggerImplTest {
     void writesNonAsciiTextAsUtf8() throws Exception {
         logger.info(null, "film.created", Map.of("title", "Amélie – 長い夜"));
 
-        assertTrue(Files.readString(logFile).contains("title=Amélie – 長い夜"));
+        assertTrue(Files.readString(logFile).contains("\"title\":\"Amélie – 長い夜\""));
     }
 
     // ---------------------------------------------------------
@@ -478,7 +478,7 @@ class AppLoggerImplTest {
                 .orElseThrow();
         assertEquals("{\"context_serialization_error\":true}", entry.contextJson());
         String file = Files.readString(logFile);
-        assertTrue(file.contains("| film.created |"));
+        assertTrue(file.contains("\"event\":\"film.created\""));
         assertTrue(file.contains("Could not serialize log context"));
     }
 
@@ -605,7 +605,50 @@ class AppLoggerImplTest {
 
     private List<String> lines() throws IOException {
         assertNotNull(logFile);
-        return Files.readAllLines(logFile);
+
+        return Files.readAllLines(logFile).stream()
+                .map(raw -> {
+                    if (!raw.startsWith("{")) {
+                        return raw;
+                    }
+
+                    JsonObject json = JsonParser.parseString(raw).getAsJsonObject();
+                    StringBuilder line = new StringBuilder()
+                            .append(json.get("ts").getAsString())
+                            .append(" | ")
+                            .append(String.format("%-5s", json.get("level").getAsString()))
+                            .append(" | ")
+                            .append(json.get("event").getAsString())
+                            .append(" | ");
+
+                    StringBuilder context = new StringBuilder();
+
+                    json.entrySet().stream()
+                            .filter(entry -> !entry.getKey().equals("ts")
+                                    && !entry.getKey().equals("level")
+                                    && !entry.getKey().equals("event"))
+                            .forEach(entry -> {
+                                String value = entry.getValue().isJsonPrimitive()
+                                        ? entry.getValue().getAsString()
+                                        : entry.getValue().toString();
+
+                                value = value.replace("\\", "\\\\")
+                                        .replace("\n", "\\n")
+                                        .replace("\r", "\\r")
+                                        .replace("\t", "\\t")
+                                        .replace("|", "\\|");
+
+                                if (context.length() > 0) {
+                                    context.append(" ");
+                                }
+
+                                context.append(entry.getKey()).append("=").append(value);
+                            });
+
+                    line.append(context);
+                    return line.toString();
+                })
+                .toList();
     }
 
     private static final class Unserialisable {}
