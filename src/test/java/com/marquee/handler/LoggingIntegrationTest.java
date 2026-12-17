@@ -38,6 +38,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,6 +51,7 @@ class LoggingIntegrationTest {
 
     private DatabaseManager databaseManager;
     private Path logFile;
+    private ExecutorService executor;
     private HttpServer server;
     private HttpClient client;
     private URI baseUri;
@@ -75,7 +77,8 @@ class LoggingIntegrationTest {
 
         server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         server.createContext("/", router);
-        server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+        executor = Executors.newVirtualThreadPerTaskExecutor();
+        server.setExecutor(executor);
         server.start();
         client = HttpClient.newHttpClient();
         baseUri = URI.create("http://localhost:" + server.getAddress().getPort());
@@ -84,6 +87,7 @@ class LoggingIntegrationTest {
     @AfterEach
     void stopApi() {
         server.stop(0);
+        if (executor != null) executor.close();
     }
 
     @Test

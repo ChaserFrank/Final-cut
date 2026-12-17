@@ -24,6 +24,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,8 @@ class HandlerErrorPathsTest {
 
     @TempDir
     Path tempDirectory;
+
+    private ExecutorService executor;
 
     private HttpServer server;
     private DatabaseInitializer databaseInitializer;
@@ -59,7 +62,8 @@ class HandlerErrorPathsTest {
 
         server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         server.createContext("/", router);
-        server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+        executor = Executors.newVirtualThreadPerTaskExecutor();
+        server.setExecutor(executor);
         server.start();
         client = HttpClient.newHttpClient();
         baseUri = URI.create("http://localhost:" + server.getAddress().getPort());
@@ -68,6 +72,7 @@ class HandlerErrorPathsTest {
     @AfterEach
     void stopApi() {
         server.stop(0);
+        if (executor != null) executor.close();
     }
 
     // --- deleting something that does not exist ---------------------------
