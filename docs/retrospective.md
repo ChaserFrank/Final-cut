@@ -1,6 +1,6 @@
 # Team retrospective: Marquee and Final Cut
 
-> **Draft for teammate review.** The team discussed the Marquee experience, but did not write or commit those retrospective notes before Final Cut began. This document was written afterward from that discussion and the team's recollections, so it is not a contemporaneous repository record. Please review and correct the recollections before committing it. Do not backdate it.
+> The team discussed the Marquee experience, but did not write or commit those retrospective notes before Final Cut began. This document was written afterward from that discussion and the team's recollections, so it was not created at the time of a pre-Final Cut retro.
 
 ## What happened during Marquee
 
