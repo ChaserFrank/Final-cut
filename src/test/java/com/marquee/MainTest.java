@@ -152,9 +152,9 @@ class MainTest {
         HttpServer server = start(temp.resolve("app.db"), log);
 
         String text = Files.readString(log);
-        int starting = text.indexOf("| app.starting |");
-        int initialised = text.indexOf("| db.init.succeeded | db=sqlite");
-        int listening = text.indexOf("| app.listening | port=" + server.getAddress().getPort());
+        int starting = text.indexOf("\"event\":\"app.starting\"");
+        int initialised = text.indexOf("\"event\":\"db.init.succeeded\",\"db\":\"sqlite\"");
+        int listening = text.indexOf("\"event\":\"app.listening\",\"port\":" + server.getAddress().getPort());
         assertTrue(starting >= 0 && initialised > starting && listening > initialised, text);
     }
 
@@ -181,7 +181,7 @@ class MainTest {
 
         String text = Files.readString(log);
         // The logger records the concrete class, e.g. the driver's SQLiteException (an SQLException).
-        assertTrue(text.matches("(?s).*\\| ERROR \\| db\\.init\\.failed \\| db=sqlite error_type=\\w*SQL\\w*Exception.*"), text);
+        assertTrue(text.contains("\"level\":\"ERROR\",\"event\":\"db.init.failed\",\"db\":\"sqlite\"") && text.matches("(?s).*\"error_type\":\"\\w*SQL\\w*Exception\".*"), text);
         assertFalse(text.contains("app.listening"));
         assertEquals("", outBytes.toString(StandardCharsets.UTF_8));
     }
@@ -193,7 +193,7 @@ class MainTest {
 
         assertThrows(IOException.class, () -> Main.start(0, regularFile.resolve("app.db"), log, out));
 
-        assertTrue(Files.readString(log).contains("| app.starting |"));
+        assertTrue(Files.readString(log).contains("\"event\":\"app.starting\""));
         assertEquals("", outBytes.toString(StandardCharsets.UTF_8));
     }
 
@@ -224,7 +224,7 @@ class MainTest {
         Matcher announcement = LISTENING.matcher(captured.toString(StandardCharsets.UTF_8).trim());
         assertTrue(announcement.matches(), captured.toString(StandardCharsets.UTF_8));
         assertEquals(200, get(Integer.parseInt(announcement.group(1)), "/genres").statusCode());
-        assertTrue(Files.readString(log).contains("| app.listening |"));
+        assertTrue(Files.readString(log).contains("\"event\":\"app.listening\""));
     }
 
     private static List<String> loggedEvents(Path db) throws SQLException {

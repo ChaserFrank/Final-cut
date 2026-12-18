@@ -94,15 +94,21 @@ public final class AppLoggerImpl implements AppLogger {
 
         String contextJson;
         try {
-            contextJson = gson.toJson(safeContext);         // <-- Gson
-        } catch (JsonParseException ex) {                    // <-- Gson's unchecked equivalent
+            contextJson = gson.toJson(safeContext);
+        } catch (RuntimeException ex) {
             reportLoggingFailure("Could not serialize log context");
             contextJson = "{\"context_serialization_error\":true}";
+            safeContext.clear();
+            safeContext.put("context_serialization_error", true);
         }
 
-        String line = timestamp + " | " + String.format("%-5s", level)
-                + " | " + event + " | " + formatContext(safeContext)
-                + System.lineSeparator();
+        Map<String, Object> record = new LinkedHashMap<>();
+        record.put("ts", timestamp);
+        record.put("level", level);
+        record.put("event", event);
+        record.putAll(safeContext);
+
+        String line = gson.toJson(record) + System.lineSeparator();
 
         writeToFile(line);
         writeToDatabase(occurredAt, level, event, contextJson, userId);
@@ -157,12 +163,13 @@ public final class AppLoggerImpl implements AppLogger {
         LocalDateTime occurredAt = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         String timestamp = TIMESTAMP_FORMAT.format(occurredAt.atOffset(ZoneOffset.UTC));
 
-        String safeMessage = String.valueOf(message)
-                .replace("\\", "\\\\").replace("\r", "\\r")
-                .replace("\n", "\\n").replace("|", "\\|");
+        Map<String, Object> record = new LinkedHashMap<>();
+        record.put("ts", timestamp);
+        record.put("level", "ERROR");
+        record.put("event", "logging.failure");
+        record.put("message", String.valueOf(message));
 
-        String line = timestamp + " | ERROR | logging.failure | message="
-                + safeMessage + System.lineSeparator();
+        String line = gson.toJson(record) + System.lineSeparator();
 
         writeToConsole(line);
 

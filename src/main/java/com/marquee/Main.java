@@ -32,6 +32,7 @@ import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Application composition root: constructs dependencies and starts the HTTP server. */
@@ -118,8 +119,12 @@ public final class Main {
 
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
         server.createContext("/", new RequestLoggingHandler(log, router));
-        server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> server.stop(0), "marquee-shutdown"));
+        ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+        server.setExecutor(executor);
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            server.stop(0);
+            executor.close();
+        }, "marquee-shutdown"));
         server.start();
 
         int boundPort = server.getAddress().getPort();
