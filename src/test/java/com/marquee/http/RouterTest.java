@@ -1,6 +1,8 @@
 package com.marquee.http;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -12,6 +14,10 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -300,14 +306,41 @@ class RouterTest {
             throw new IllegalStateException("boom");
         });
 
-        StubExchange exchange = dispatch("GET", "/x");
+        Logger responsesLogger = Logger.getLogger(Responses.class.getName());
+        boolean useParentHandlers = responsesLogger.getUseParentHandlers();
+        LogRecord[] capturedLog = new LogRecord[1];
+        Handler captureHandler = new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                capturedLog[0] = record;
+            }
 
-        assertEquals(500, exchange.status);
-        RecordingLogger.Event event = log.only("http.unhandled");
-        assertEquals("ERROR", event.level());
-        assertEquals("GET", event.context().get("method"));
-        assertEquals("/x", event.context().get("path"));
-        assertEquals("IllegalStateException", event.context().get("error_type"));
+            @Override
+            public void flush() {}
+
+            @Override
+            public void close() {}
+        };
+        captureHandler.setLevel(Level.ALL);
+        responsesLogger.setUseParentHandlers(false);
+        responsesLogger.addHandler(captureHandler);
+        try {
+            StubExchange exchange = dispatch("GET", "/x");
+
+            assertEquals(500, exchange.status);
+            RecordingLogger.Event event = log.only("http.unhandled");
+            assertEquals("ERROR", event.level());
+            assertEquals("GET", event.context().get("method"));
+            assertEquals("/x", event.context().get("path"));
+            assertEquals("IllegalStateException", event.context().get("error_type"));
+
+            assertNotNull(capturedLog[0], "Expected a server-side error log record");
+            assertEquals("Unexpected request failure", capturedLog[0].getMessage());
+            assertInstanceOf(IllegalStateException.class, capturedLog[0].getThrown());
+        } finally {
+            responsesLogger.removeHandler(captureHandler);
+            responsesLogger.setUseParentHandlers(useParentHandlers);
+        }
     }
 
     @Test
