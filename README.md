@@ -1,7 +1,7 @@
-# Marquee
+# Final Cut
 
-A shared film screening catalogue exposed as an HTTP + JSON API. One database,
-many readers and writers, no more spreadsheets floating between laptops.
+Final Cut extends Marquee's shared film-screening catalogue API with safer database access,
+structured logging, versioned SQLite schema changes, and automated build and test verification.
 
 **Stack:** Java 21, Maven, `com.sun.net.httpserver` (no framework), SQLite via JDBC (no ORM), Gson for JSON.
 
