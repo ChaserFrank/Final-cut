@@ -1037,7 +1037,6 @@ class FilmServiceTest {
         assertEquals("INFO", event.level());
         assertNull(event.userId());
         assertEquals(created.filmId(), event.context().get("film_id"));
-        assertEquals("Inception", event.context().get("title"));
         assertEquals(List.of("film.created"), logger.eventNames());
     }
 
@@ -1059,7 +1058,6 @@ class FilmServiceTest {
         assertThrows(ValidationException.class, () -> filmService.createFilm(null));
 
         RecordingLogger.Event event = logger.only("film.create.rejected");
-        assertEquals("null", event.context().get("title"));
     }
 
     @Test
@@ -1073,7 +1071,6 @@ class FilmServiceTest {
 
         RecordingLogger.Event event = logger.only("film.create.rejected");
         assertEquals("GenreNotFoundException", event.context().get("reason"));
-        assertEquals("Heat", event.context().get("title"));
     }
 
     @Test
@@ -1104,7 +1101,6 @@ class FilmServiceTest {
         RecordingLogger.Event event = logger.only("film.updated");
         assertEquals("INFO", event.level());
         assertEquals(created.filmId(), event.context().get("film_id"));
-        assertEquals("Heat (Director's Cut)", event.context().get("title"));
     }
 
     @Test

@@ -112,7 +112,6 @@ class LoggingIntegrationTest {
         assertEquals("INFO", row.level());
         JsonObject context = JsonParser.parseString(row.contextJson()).getAsJsonObject();
         assertEquals(filmId, context.get("film_id").getAsLong());
-        assertEquals("Logged film", context.get("title").getAsString());
 
         List<String> fileLines = Files.readAllLines(logFile);
         assertEquals(1, fileLines.size());

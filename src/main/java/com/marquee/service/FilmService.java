@@ -55,8 +55,7 @@ public final class FilmService {
             validateGenres(film.genres());
         } catch (ValidationException | GenreNotFoundException e) {
             log.warn(null, "film.create.rejected", Map.of(
-                    "reason", e.getClass().getSimpleName(),
-                    "title", String.valueOf(film != null ? film.title() : null)
+                    "reason", e.getClass().getSimpleName()
             ));
             throw e;
         }
@@ -72,8 +71,7 @@ public final class FilmService {
 
         Film created = filmRepository.createFilm(newFilm);
         log.info(null, "film.created", Map.of(
-                "film_id", created.filmId(),
-                "title", created.title()
+                "film_id", created.filmId()
         ));
         return created;
     }
@@ -202,8 +200,7 @@ public final class FilmService {
 
         Film updated = filmRepository.updateFilm(filmId, updatedFilm);
         log.info(null, "film.updated", Map.of(
-                "film_id", updated.filmId(),
-                "title", updated.title()
+                "film_id", updated.filmId()
         ));
         return updated;
     }
