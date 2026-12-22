@@ -27,7 +27,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ExecutorService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,8 +35,6 @@ import org.junit.jupiter.api.io.TempDir;
 class ApiIntegrationTest {
     @TempDir
     Path tempDirectory;
-
-    private ExecutorService executor;
 
     private HttpServer server;
     private DatabaseInitializer databaseInitializer;
@@ -62,8 +59,7 @@ class ApiIntegrationTest {
 
         server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         server.createContext("/", router);
-        executor = Executors.newVirtualThreadPerTaskExecutor();
-        server.setExecutor(executor);
+        server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.start();
         client = HttpClient.newHttpClient();
         baseUri = URI.create("http://localhost:" + server.getAddress().getPort());
@@ -72,7 +68,6 @@ class ApiIntegrationTest {
     @AfterEach
     void stopApi() {
         server.stop(0);
-        if (executor != null) executor.close();
     }
 
     @Test
@@ -100,6 +95,27 @@ class ApiIntegrationTest {
         HttpResponse<String> readBack = send("GET", "/films/" + film.get("film_id").getAsLong(), null);
         assertEquals(200, readBack.statusCode());
         assertEquals("API-created film", JsonParser.parseString(readBack.body()).getAsJsonObject().get("title").getAsString());
+    }
+
+    @Test
+    void destructiveSqlInFilmTitleIsStoredAsDataAndFilmsTableRemainsAvailable() throws Exception {
+        String injectedTitle = "'; DROP TABLE films;--";
+        JsonObject payload = new JsonObject();
+        payload.addProperty("title", injectedTitle);
+        payload.addProperty("year", 2020);
+
+        HttpResponse<String> created = send("POST", "/films", payload.toString());
+
+        assertEquals(201, created.statusCode());
+        JsonObject createdFilm = JsonParser.parseString(created.body()).getAsJsonObject();
+        assertEquals(injectedTitle, createdFilm.get("title").getAsString());
+
+        HttpResponse<String> filmsResponse = send("GET", "/films", null);
+        assertEquals(200, filmsResponse.statusCode());
+        JsonObject filmPage = JsonParser.parseString(filmsResponse.body()).getAsJsonObject();
+        assertEquals(1, filmPage.get("total").getAsInt());
+        assertEquals(injectedTitle,
+                filmPage.getAsJsonArray("films").get(0).getAsJsonObject().get("title").getAsString());
     }
 
     @Test
