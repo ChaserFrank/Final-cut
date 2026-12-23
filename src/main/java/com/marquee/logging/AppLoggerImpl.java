@@ -29,6 +29,8 @@ public final class AppLoggerImpl implements AppLogger {
             "password", "password_hash", "passwordhash", "passwordHash",
             "current_password", "new_password");
 
+    private static final int MAX_CAUSE_DEPTH = 10;
+
     private final Path logFile;
     private final LogRepository logRepository;   // nullable for file-only bootstrap
     private final Gson gson;                     // <-- Gson, not ObjectMapper
@@ -87,7 +89,10 @@ public final class AppLoggerImpl implements AppLogger {
 
         safeContext.remove("user_id");
         if (userId != null) safeContext.put("user_id", userId);
-        if (cause != null) safeContext.put("error_type", cause.getClass().getSimpleName());
+        if (cause != null) {
+            safeContext.put("error_type", cause.getClass().getSimpleName());
+            safeContext.put("error_detail", describeCause(cause));
+        }
 
         LocalDateTime occurredAt = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         String timestamp = TIMESTAMP_FORMAT.format(occurredAt.atOffset(ZoneOffset.UTC));
@@ -112,6 +117,21 @@ public final class AppLoggerImpl implements AppLogger {
 
         writeToFile(line);
         writeToDatabase(occurredAt, level, event, contextJson, userId);
+    }
+
+    //class names and stack frames of the cause chain.
+    //messages are left out because they can contain user input
+    private static String describeCause(Throwable cause) {
+        StringBuilder detail = new StringBuilder();
+        Throwable t = cause;
+        for (int depth = 0; t != null && depth < MAX_CAUSE_DEPTH; depth++, t = t.getCause()) {
+            if (depth > 0) detail.append("Caused by: ");
+            detail.append(t.getClass().getName()).append('\n');
+            for (StackTraceElement frame : t.getStackTrace()) {
+                detail.append("  at ").append(frame).append('\n');
+            }
+        }
+        return detail.toString();
     }
 
     private String formatContext(Map<String, ?> context) {

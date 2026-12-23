@@ -1,7 +1,7 @@
 # Final Cut
 
 Final Cut extends Marquee's shared film-screening catalogue API with safer database access,
-structured logging, versioned SQLite schema changes, and automated build and test verification.
+structured JSON logging, versioned SQLite schema changes, and automated build and test verification.
 
 **Stack:** Java 21, Maven, `com.sun.net.httpserver` (no framework), SQLite via JDBC (no ORM), Gson for JSON.
 
@@ -28,36 +28,31 @@ java -jar target/marquee.jar  # start the server on :8080 (set PORT to change)
 curl http://localhost:8080/films
 ```
 
-On startup the server prints its log lines to the terminal (stderr), ending with
-`app.listening | port=8080`. If you see nothing, the server has not started yet or
-has failed. See [Logging](#logging).
+A successful start records an `app.listening` event in the log file. See [Logging](#logging).
 
-The database file (`marquee.db`, in the directory you start the app from) is created
-and ordered schema migrations are applied on first run. Applied migration filenames are
-recorded in `schema_migrations`, so later starts apply only migrations the database has not
-seen yet. **The application starts with an empty catalogue**: migrations create tables and
-logging infrastructure but do not insert sample rows. The server does not call `seed()` automatically. To load the bundled
-sample fixtures for local review or testing, first stop the server, then run these commands
-from the project root (the first inserts the fixtures; the second verifies them):
+The database file (`marquee.db`, in the directory you start the app from) is created on first
+run and ordered schema migrations are applied. Applied migration filenames are recorded in
+`schema_migrations`, so later starts apply only new migrations.
+
+**The application starts with an empty catalogue.** The server does not call `seed()`
+automatically. To load the sample fixtures, stop the server, then run these from the project root:
 
 ```bash
-sqlite3 marquee.db < src/main/resources/seed.sql
-curl 'http://localhost:8080/films?page=1'
+sqlite3 marquee.db < src/main/resources/seed.sql   # insert the fixtures
+java -jar target/marquee.jar                       # start the server again
+curl 'http://localhost:8080/films?page=1'          # in another terminal, verify
 ```
 
-If `MARQUEE_DB_PATH` is configured, use that database file instead of `marquee.db`. In
-PowerShell, the equivalent seed command is `sqlite3 marquee.db ".read src/main/resources/seed.sql"`.
-The seed script is idempotent and preserves existing rows, inserting only missing fixtures.
-For setup code, call `new DatabaseInitializer(databaseManager).seed()` after `initialize()`.
-Deleting `marquee.db` and restarting returns the app to an empty catalogue (and permanently
-deletes any data stored in that local database file).
+- If `MARQUEE_DB_PATH` is set, use that file instead of `marquee.db`.
+- In PowerShell, seed with `sqlite3 marquee.db ".read src/main/resources/seed.sql"`.
+- The seed script is idempotent: it keeps existing rows and inserts only missing fixtures.
+- In setup code, call `new DatabaseInitializer(databaseManager).seed()` after `initialize()`.
+- Deleting `marquee.db` permanently deletes its data. The next start has an empty catalogue.
 
-Migration SQL lives under `src/main/resources/migrations/`; add new changes as a new
-numbered file and append its filename to `migration-list.txt`. Do not edit a migration that
-has already been applied to a shared database. Migration 005 adds a screening-room column;
-existing screenings receive `Main Hall` as the default. Room selection is not yet exposed in
-the HTTP API.
-
+Migration SQL lives under `src/main/resources/migrations/`. Add changes as a new numbered file
+and append its filename to `migration-list.txt`. Do not edit a migration that has already been
+applied to a shared database. Migration 005 adds a screening-room column; existing screenings
+receive `Main Hall`. Room selection is not yet exposed in the HTTP API.
 
 > Java 21+ may print `WARNING: A restricted method in java.lang.System has been called`
 > from the SQLite driver. It is harmless. Add `--enable-native-access=ALL-UNNAMED`
@@ -70,7 +65,7 @@ property (`java -Dmarquee.port=9000 -jar ...`), which is used when the variable 
 
 | Variable | System property | Default | Purpose |
 |---|---|---|---|
-| `PORT` | `marquee.port` | `8080` | HTTP port to listen on (`0` picks a free port; the one chosen is printed) |
+| `PORT` | `marquee.port` | `8080` | HTTP port to listen on (`0` picks a free port; the one chosen is logged) |
 | `MARQUEE_DB_PATH` | `marquee.db.path` | `marquee.db` | Path of the SQLite database file |
 | `MARQUEE_LOG_PATH` | `marquee.log.path` | `marquee.log` | Path of the application log file |
 
@@ -134,7 +129,7 @@ per endpoint, is in [docs/api.md](docs/api.md).
 - **Validation.**
 
   | Field | Rule |
-  |---|---|
+    |---|---|
   | Film `title` | 1–255 characters, not blank |
   | Film `year` | 1888 or later |
   | Film `description` | optional, up to 5,000 characters |
@@ -161,7 +156,7 @@ per-field validation messages.
 | `404` | Unknown route, requested film/genre/screening does not exist, or a write references a missing resource; a valid `GET /screenings?film_id={id}` with no matches is an empty `200` page |
 | `405` | Route exists but not for that method; the `Allow` header lists the valid ones |
 | `409` | Duplicate genre name, or the genre is already assigned to the film |
-| `500` | Unexpected server failure; details are logged, never returned |
+| `500` | Unexpected server failure; a generic message is returned and details go to the logs |
 
 ### Examples
 
@@ -220,26 +215,29 @@ curl -X POST http://localhost:8080/films \
 
 ## Logging
 
-Every notable event (a film created, a request rejected, a record not found, startup
-and database failures) is recorded as a structured event in **three places**:
+Events are written as structured JSON to two places:
 
 | Sink | Where | Good for |
 |---|---|---|
-| Console | stderr, in the terminal that started the server | Seeing that the server started, or why it didn't |
-| Log file | `marquee.log` (override with `MARQUEE_LOG_PATH`), append-only | A permanent trail, `tail -f marquee.log` |
+| Log file | `marquee.log` (override with `MARQUEE_LOG_PATH`), append-only, one JSON object per line | A permanent trail, `tail -f marquee.log` |
 | Database | `log_events` table in the same SQLite file | Querying with SQL |
 
-A log line looks like:
+If logging itself fails, a `logging.failure` event is also printed to the console (stderr).
+Logging never breaks a request.
 
+Each line in the log file has `ts` (UTC), `level` and `event`, followed by the event's own fields:
+
+```json
+{"ts":"2026-11-28T18:09:15Z","level":"WARN","event":"film.not_found","film_id":999999}
 ```
-2026-11-28T18:09:15Z | WARN  | film.not_found | film_id=999999
-```
 
-Startup failures happen before the `log_events` table exists, so they only reach the
-console and the file. Logging never breaks a request: if any sink fails, the other
-sinks keep working and a `logging.failure` event is recorded.
+When an exception is passed to the logger, the entry also has `error_type` (the exception's
+class) and `error_detail` (class names and stack traces of the cause chain). Exception
+messages are not logged, because they can contain user input.
 
-Query the database sink:
+Startup failures that happen before the `log_events` table exists only reach the log file.
+
+Query the database sink, where `context_json` holds the event's own fields:
 
 ```bash
 sqlite3 marquee.db "SELECT occurred_at, level, event, context_json
@@ -253,6 +251,7 @@ sqlite3 marquee.db "SELECT occurred_at, level, event, context_json
 |---|---|---|
 | `app.starting`, `db.init.succeeded`, `app.listening` | INFO | Startup |
 | `db.init.failed` | ERROR | The database could not be initialised; the process exits |
+| `http.request` | INFO, WARN (4xx or no response), ERROR (5xx) | Each HTTP request |
 | `film.created`, `film.updated`, `film.deleted` | INFO | A film was written |
 | `film.genre.assigned`, `film.genre.removed` | INFO | A genre link changed |
 | `genre.created`, `genre.updated`, `genre.deleted` | INFO | A genre was written |
@@ -262,9 +261,9 @@ sqlite3 marquee.db "SELECT occurred_at, level, event, context_json
 | `film.genre.assign.rejected`, `film.genre.remove.rejected` | WARN | Genre already assigned / not assigned |
 | `logging.failure` | ERROR | A log sink failed or an event had no name |
 
-Successful reads do not create service/domain events. The HTTP logging wrapper still records
-each request separately. Fields named `password`, `password_hash` and similar are redacted,
-and line breaks in values are escaped so a request cannot forge log lines.
+Successful reads create only the `http.request` event. Film events record IDs, not titles.
+Fields named `password`, `password_hash` and similar are redacted, and JSON escaping keeps
+line breaks in values from forging extra log lines.
 
 </details>
 
@@ -284,7 +283,7 @@ When code changes, add tests with it and review the report for uncovered paths.
 |---|---|
 | Models, services | Unit tests with in-memory fake repositories, including the log events each operation emits |
 | Repositories, database | Real SQLite in a temp directory: parameter binding, constraints, atomic cascades, and migrations including an upgrade with existing data |
-| Logging | Line format, redaction, escaping, all three sinks and their failure paths, concurrency |
+| Logging | Line format, redaction, escaping, sinks and their failure paths, concurrency |
 | HTTP | `ApiIntegrationTest` and `LoggingIntegrationTest` start the real server and call it over HTTP |
 
 See also the [API test collection](api-tests/README.md).
@@ -312,7 +311,7 @@ src/main/java/com/marquee/
   model/       shared data types
   http/        router, JSON parsing, error envelope
   db/          connection, transaction, and migration bootstrap
-  logging/     structured event logger (console + file + database)
+  logging/     structured JSON event logger (file + database)
 src/main/resources/
   migrations/  ordered baseline and schema evolution scripts
   seed.sql     optional sample data, inserted only when seed() is called explicitly
@@ -331,9 +330,9 @@ docs/          API reference, ADRs, design decisions, ER diagram
 
 ## Team
 
-| Name           | Role |
-|----------------|------|
-| Francis Kimani  | Project lead |
+| Name | Role |
+|---|---|
+| Francis Kimani | Project lead |
 | Fidel Shikokoti | Member |
 | Jackson Macharia | Member |
 
