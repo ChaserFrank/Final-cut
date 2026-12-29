@@ -1,6 +1,6 @@
 ---
 name: repo-orientation
-description: Orient an agent to the Final Cut (Marquee) repository: stack, structure, conventions, and where to ground project-specific claims.
+description: Orient an agent to the Final Cut (Marquee) repository, covering stack, structure, conventions, and where to ground project-specific claims.
 ---
 
 # Skill: Repository Orientation
