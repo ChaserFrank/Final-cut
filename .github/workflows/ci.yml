@@ -41,6 +41,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Upload JaCoCo coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report-${{ github.run_number }}
+          path: target/site/jacoco/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Upload runnable application
         if: success()
         uses: actions/upload-artifact@v4
