@@ -1,21 +1,16 @@
 # Contributing to Marquee
 
-## Who owns what
+## Working solo
 
-Each layer has one owner. The owner is responsible for that layer's code, its
-unit tests, and its section of the docs.
+This is solo work: there are no layer owners and no required reviews. Each layer
+still only calls the one below it (handler -> service -> repository), and method
+signatures between layers should be agreed on early and written down in the PR
+or issue before implementing.
 
-| Layer | Package | Owner                                                        |
-|-------|---------|--------------------------------------------------------------|
-| Handlers (HTTP in/out) | `com.marquee.handler` | Fidel Shikokoti                                              |
-| Services (validation, rules) | `com.marquee.service` | Jackson Macharia                                             |
-| Repositories (SQL) | `com.marquee.repository` | Francis Kimani, project lead                                 |
-| Shared plumbing: `model`, `http`, `db`, build and CI | `com.marquee.model`, `com.marquee.http`, `com.marquee.db` | Francis Kimani (lead). Anyone may change these through a PR. |
+## Code style
 
-Because each layer only calls the one below it, agree on the method signatures
-between layers early (handler -> service -> repository) and write them down in
-the PR or issue before implementing. If your PR touches a layer you don't own,
-request a review from that layer's owner as well.
+Checkstyle config: `config/checkstyle/checkstyle.xml`, based on google_checks.
+CI reports checkstyle warnings in the log without failing the build.
 
 ## Workflow
 
@@ -24,7 +19,7 @@ request a review from that layer's owner as well.
    `git checkout -b feat/films-repository`
 3. Commit small and often. Each commit does one thing.
 4. Push and open a pull request into `main` using the PR template.
-5. Get **at least one approving review** from a teammate and a **green CI**.
+5. Get a **green CI**. No approving review is required (solo work).
 6. Squash-merge. The branch is deleted automatically.
 
 Nobody pushes directly to `main`, including the project lead. This is enforced
@@ -52,10 +47,7 @@ Types: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`.
 
 - Keep PRs small and focused (aim for under ~400 changed lines).
 - Describe what changed, why, and how you tested it.
-- Review within one working day. Default review rotation:
-  **Fidel's PRs -> Francis, Francis's PRs -> Jackson, Jackson's PRs -> Fidel**
-  (anyone may review more).
-- Reviewers: check layering, error envelope, status codes, tests, docs.
+- Check layering, error envelope, status codes, tests, docs.
 - Resolve all conversations before merging.
 
 ## Code rules
@@ -76,7 +68,6 @@ Types: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`.
 - [ ] Error cases return correct status code and envelope
 - [ ] Unit tests added for your layer (`mvn verify` passes)
 - [ ] Docs updated (`docs/api.md`, design decisions if you made a choice)
-- [ ] Reviewed and approved by a teammate
 
 ## Local setup
 

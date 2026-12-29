@@ -20,9 +20,9 @@ Grounded in `README.md`, `CONTRIBUTING.md`, `docs/`, `pom.xml`, and source.
 - Tests: JUnit 5, Surefire; temp SQLite DBs and ephemeral ports; `ApiIntegrationTest` + `LoggingIntegrationTest` start the real server; JaCoCo report at `target/site/jacoco/index.html`
 - CI: GitHub Actions, Temurin Java 21, `mvn -B clean verify` on push/PR to main/workflow_dispatch; Surefire reports + runnable JAR as artifacts
 
-## Planned work (not implemented)
+## In progress (approved, not yet implemented)
 
-- Thymeleaf browser UI — explicitly **planned, not existing functionality**
+- Thymeleaf browser UI — **approved for this project**; server-rendered pages (films list, film detail, screenings list) served by the same app; content negotiation via `Accept` header; external `style.css` loaded from the classpath. No create/edit forms.
 - Screening-room selection exposed to HTTP API clients (migration 005 adds the column with default `Main Hall`; API exposure is a separate application-layer enhancement)
 - Room selection UI / API for screening rooms
 

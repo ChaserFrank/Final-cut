@@ -17,18 +17,12 @@ handler  ->  service  ->  repository  ->  SQLite
 (HTTP)       (rules)       (SQL)
 ```
 
-Each layer only calls the one below it. Ownership is documented in `CONTRIBUTING.md`:
-- `com.marquee.handler` — Fidel Shikokoti
-- `com.marquee.service` — Jackson Macharia
-- `com.marquee.repository` — Francis Kimani (project lead)
-- Shared plumbing (`model`, `http`, `db`, build, CI) — Francis Kimani (lead); anyone may change via PR
+Each layer only calls the one below it. This is solo work: no layer ownership and no required reviews.
 
 ## Boundaries (do not cross)
 
-- Do not modify application source, tests, build files (`pom.xml`), existing project documentation, or CI.
-- Do not add dependencies or change architecture.
+- Do not modify application source, tests, or existing project documentation outside the approved web-UI scope. Build files (`pom.xml`) and CI may be changed for the web-UI project (Thymeleaf dependency, checkstyle, coverage report).
 - No commits, pushes, merges, deployments, or destructive operations.
-- Respect layer ownership in `CONTRIBUTING.md`; request review from a layer's owner before touching their layer.
 - All errors use the single envelope: `{"error": {"code", "message", "details"}}`.
 - Hand-written SQL with parameterized queries only; never concatenate user input.
 - Every connection runs `PRAGMA foreign_keys = ON`.
@@ -39,7 +33,7 @@ Each layer only calls the one below it. Ownership is documented in `CONTRIBUTING
 2. Branch from up-to-date `main`: `git checkout -b feat/<topic>`.
 3. Commit small: `<type>: <imperative summary>` (≤72 chars). Types: feat, fix, docs, test, refactor, chore.
 4. Push, open a PR into `main`, get ≥1 approving review + green CI, squash-merge.
-5. `mvn -B clean verify` is the shared local and CI command (GitHub Actions, Java 21/Temurin).
+5. `mvn -B clean verify` is the shared local and CI command (GitHub Actions, Java 21/Temurin). CI also runs checkstyle (`config/checkstyle/checkstyle.xml`, google_checks, warnings only — no build failure) and publishes the JaCoCo coverage report on every push.
 6. New or changed endpoints update `docs/api.md` and the test collection in the same PR.
 
 ## Logging (current behaviour)

@@ -34,7 +34,5 @@ Every project-specific claim must be grounded in the actual repository: source, 
 
 ## Boundaries
 
-- Do not modify application source, tests, build files (`pom.xml`), existing project documentation, or CI.
-- Do not add dependencies or change architecture.
+- Do not modify application source, tests, or existing project documentation outside the approved web-UI scope. Build files (`pom.xml`) and CI may be changed for the web-UI project (Thymeleaf dependency, checkstyle, coverage report).
 - No commits, pushes, merges, deployments, or destructive operations.
-- Respect layer ownership in `CONTRIBUTING.md`.

@@ -13,15 +13,15 @@ Each layer only calls the one below it. No framework, no Spring Boot.
 
 ## Packages (`src/main/java/com/marquee/`)
 
-| Package | Responsibility | Owner (CONTRIBUTING) |
-|---|---|---|
-| `handler/` | HTTP in/out: parse requests, write responses, error envelope | Fidel Shikokoti |
-| `service/` | Validation and business rules; no HTTP types, no SQL | Jackson Macharia |
-| `repository/` | Handwritten parameterized SQL; no business decisions, no HTTP types | Francis Kimani (lead) |
-| `model/` | Shared data types (`Film`, `Genre`, `Screening`, `Page`, `LogEntry`) | Francis Kimani (lead) |
-| `http/` | Router, JSON parsing (`Json`), error envelope (`ApiException`, `Responses`) | Francis Kimani (lead) |
-| `db/` | Connection, transaction, migration bootstrap | Francis Kimani (lead) |
-| `logging/` | Structured JSON event logger (file + database) | Francis Kimani (lead) |
+| Package | Responsibility |
+|---|---|
+| `handler/` | HTTP in/out: parse requests, write responses, error envelope |
+| `service/` | Validation and business rules; no HTTP types, no SQL |
+| `repository/` | Handwritten parameterized SQL; no business decisions, no HTTP types |
+| `model/` | Shared data types (`Film`, `Genre`, `Screening`, `Page`, `LogEntry`) |
+| `http/` | Router, JSON parsing (`Json`), error envelope (`ApiException`, `Responses`) |
+| `db/` | Connection, transaction, migration bootstrap |
+| `logging/` | Structured JSON event logger (file + database) |
 
 Each package has a `package-info.java` describing its role.
 
